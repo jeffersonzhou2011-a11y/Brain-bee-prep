@@ -85,6 +85,11 @@
     th,td{padding:6px 8px;font-size:13px}
     .card{padding:12px}
   }
+  .video-card{display:flex;gap:14px;align-items:center;text-decoration:none;color:var(--ink)}
+  .video-card:hover{border-color:var(--accent)}
+  .video-card img{width:150px;border-radius:8px;flex-shrink:0;background:#eee}
+  .video-card .vid-title{font-weight:600;margin-bottom:2px}
+  @media(max-width:640px){.video-card{flex-direction:column;align-items:flex-start}.video-card img{width:100%}}
 </style>
 </head>
 <body>
@@ -98,6 +103,7 @@
     <button data-tab="flashcards">闪卡 Flashcards</button>
     <button data-tab="vocab">词汇表 Glossary</button>
     <button data-tab="wrong">错题 Wrong</button>
+    <button data-tab="videos">教学 Videos</button>
   </nav>
 </header>
 
@@ -237,6 +243,15 @@
       <span style="color:var(--muted)" id="wrong-count"></span>
     </div>
     <div id="wrong-list"></div>
+  </section>
+
+  <!-- VIDEOS -->
+  <section id="panel-videos" class="panel">
+    <div class="toolbar">
+      <label>按章节筛选 <select id="video-filter"></select></label>
+    </div>
+    <p style="color:var(--muted);font-size:13px;margin:0 0 10px">精选高播放量的 Brain Bee 相关教学视频（点击在新标签页打开 YouTube）。</p>
+    <div id="video-list"></div>
   </section>
 </main>
 
@@ -598,13 +613,60 @@ function retryWrong(){
   mtimerId=setInterval(()=>{mtimeLeft--;updateMockTimer();if(mtimeLeft<=0)submitMock(true)},1000);
 }
 
+/* ---------- videos ---------- */
+const VIDEOS = [
+  {id:"qPix_X-9t7E", t:"The Nervous System, Part 1", cn:"神经系统（上）", ch:"brain-structure", author:"CrashCourse A&P"},
+  {id:"x4PPZCLnVkA", t:"The Nervous System (Biology #26)", cn:"神经系统", ch:"brain-structure", author:"CrashCourse Biology"},
+  {id:"ob5U8zPbAX4", t:"Anatomy of a Neuron", cn:"神经元解剖", ch:"neuron", author:"Khan Academy"},
+  {id:"6qS83wD29PY", t:"2-Minute Neuroscience: The Neuron", cn:"神经元（2分钟速览）", ch:"neuron", author:"Neuroscientifically Challenged"},
+  {id:"OZG8M_ldA1M", t:"Action! Potential! (A&P #9)", cn:"动作电位", ch:"neural-signaling", author:"CrashCourse A&P"},
+  {id:"W2hHt_PXe5o", t:"2-Minute Neuroscience: Action Potential", cn:"动作电位（2分钟速览）", ch:"neural-signaling", author:"Neuroscientifically Challenged"},
+  {id:"VitFvNvRIIY", t:"Synapses! (A&P #10)", cn:"突触", ch:"neural-signaling", author:"CrashCourse A&P"},
+  {id:"WhowH0kb7n0", t:"2-Minute Neuroscience: Synaptic Transmission", cn:"突触传递", ch:"neural-signaling", author:"Neuroscientifically Challenged"},
+  {id:"o0DYP-u1rNM", t:"Vision (A&P #18)", cn:"视觉", ch:"sensation-1", author:"CrashCourse A&P"},
+  {id:"Ie2j7GpC4JU", t:"Hearing & Balance (A&P #17)", cn:"听觉与平衡", ch:"sensation-2", author:"CrashCourse A&P"},
+  {id:"bSycdIx-C48", t:"How We Make Memories (Psych #13)", cn:"记忆如何形成", ch:"learning-memory", author:"CrashCourse Psychology"},
+  {id:"rMHus-0wFSo", t:"To Sleep, Perchance to Dream (Psych #9)", cn:"睡眠与梦", ch:"learning-memory", author:"CrashCourse Psychology"},
+  {id:"s9shPouRWCs", t:"Language (Psych #16)", cn:"语言", ch:"learning-memory", author:"CrashCourse Psychology"},
+  {id:"vHrmiy4W9C0", t:"Getting to Know Your Brain (Psych #4)", cn:"认识你的大脑", ch:"brain-structure", author:"CrashCourse Psychology"},
+  {id:"W4N-7AlzK7s", t:"The Chemical Mind (Psych #3)", cn:"化学心智（神经元与神经递质）", ch:"neuron", author:"CrashCourse Psychology"},
+  {id:"uU_4uA6-zcE", t:"How Do Nerves Work?", cn:"神经如何工作", ch:"neural-signaling", author:"TED-Ed"},
+  {id:"unW8ZfZUrtk", t:"Sensation & Perception (Psych #5)", cn:"感觉与知觉", ch:"sensation-1", author:"CrashCourse Psychology"},
+  {id:"Ktv-CaOt6UQ", t:"Muscles, Part 1 – Muscle Cells (A&P #21)", cn:"肌肉与运动（上）", ch:"motor-system", author:"CrashCourse A&P"}
+];
+function chapterLabel(id){ const d=DOCS.find(x=>x.id===id); return d? (d.titleEn+" · "+d.title) : id; }
+function populateVideoFilter(){
+  const s=el("video-filter"); s.innerHTML='<option value="all">全部章节 All</option>';
+  DOCS.forEach(d=>{const o=document.createElement("option");o.value=d.id;o.textContent=d.titleEn+" · "+d.title;s.appendChild(o)});
+}
+function renderVideos(){
+  const f=el("video-filter").value;
+  const vs = f==="all" ? VIDEOS : VIDEOS.filter(v=>v.ch===f);
+  const box=el("video-list"); box.innerHTML="";
+  if(vs.length===0){ box.innerHTML='<div class="card" style="color:var(--muted)">该章节暂无推荐视频。</div>'; return; }
+  vs.forEach(v=>{
+    const a=document.createElement("a");
+    a.className="card video-card"; a.href="https://www.youtube.com/watch?v="+v.id; a.target="_blank"; a.rel="noopener";
+    a.innerHTML=`<img src="https://img.youtube.com/vi/${v.id}/hqdefault.jpg" alt="" loading="lazy">
+      <div style="min-width:0">
+        <div class="vid-title">${esc(v.t)}</div>
+        <div style="color:var(--muted);font-size:13px">${esc(v.cn)} · ${esc(v.author)}</div>
+        <div style="margin-top:6px"><span class="chip">${esc(chapterLabel(v.ch))}</span><span class="chip">▶ YouTube</span></div>
+      </div>`;
+    box.appendChild(a);
+  });
+}
+el("video-filter").addEventListener("change",renderVideos);
+
 /* ---------- init ---------- */
 populateSelects();
 populateMock();
+populateVideoFilter();
 renderConcepts();
 loadFc();
 renderVocab();
 renderWrong();
+renderVideos();
 </script>
 </body>
 </html>

@@ -104,6 +104,8 @@
     <button data-tab="vocab">词汇表 Glossary</button>
     <button data-tab="wrong">错题 Wrong</button>
     <button data-tab="videos">教学 Videos</button>
+    <button data-tab="study">备考 Study</button>
+    <button data-tab="checkin">打卡 Check-in</button>
   </nav>
 </header>
 
@@ -252,6 +254,33 @@
     </div>
     <p style="color:var(--muted);font-size:13px;margin:0 0 10px">精选高播放量的 Brain Bee 相关教学视频（点击在新标签页打开 YouTube）。</p>
     <div id="video-list"></div>
+  </section>
+
+  <!-- STUDY GUIDE -->
+  <section id="panel-study" class="panel">
+    <div class="card">
+      <h3 style="margin:0 0 8px">📋 备考清单 · 冲 70+（SHSID 同学适用）</h3>
+      <ol id="study-checklist" style="margin:0;padding-left:20px"></ol>
+    </div>
+    <div id="study-highlights"></div>
+  </section>
+
+  <!-- CHECK-IN -->
+  <section id="panel-checkin" class="panel">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <h3 style="margin:0">📅 <span id="ci-date"></span></h3>
+        <span class="chip" id="ci-streak" style="background:#dcfce7;color:#14532d"></span>
+      </div>
+      <div style="margin:6px 0 2px;color:var(--accent);font-weight:600" id="ci-stage"></div>
+      <div style="color:var(--muted);font-size:13px" id="ci-chapter"></div>
+      <div id="ci-tasks" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <div style="margin-bottom:6px;font-weight:600" id="ci-done"></div>
+      <div class="timerbar" style="height:10px"><div id="ci-bar" style="width:0%"></div></div>
+      <div style="color:var(--muted);font-size:12px;margin-top:6px">目标：1/9 考试前完成 42 天计划，地区赛冲 70+/80。</div>
+    </div>
   </section>
 </main>
 
@@ -468,7 +497,9 @@ const MOCK_PAPERS = [
   {id:"m-comp-B", title:"综合模考 B · Comprehensive B", docs:"all", n:50, min:40},
   {id:"m-comp-C", title:"综合模考 C · Comprehensive C", docs:"all", n:60, min:45},
   {id:"m-comp-D", title:"综合模考 D · Comprehensive D", docs:"all", n:60, min:45},
-  {id:"m-comp-E", title:"综合模考 E · Comprehensive E", docs:"all", n:80, min:60}
+  {id:"m-comp-E", title:"综合模考 E · Comprehensive E", docs:"all", n:80, min:60},
+  {id:"m-regional-A", title:"地区赛模拟 A · Regional Mock A（80题/90分钟）", docs:"all", types:["mc","fill"], n:80, min:90},
+  {id:"m-regional-B", title:"地区赛模拟 B · Regional Mock B（80题/90分钟）", docs:"all", types:["mc","fill"], n:80, min:90}
 ];
 let mpaper=null,mqs=[],mi=0,manswers=[],mtimeLeft=0,mtimerId=null;
 
@@ -519,6 +550,7 @@ function startMock(){
   const docs=(p.docs==="all")?DOCS.map(d=>d.id):p.docs;
   let pool=[];
   docs.forEach(did=>{const d=DOCS.find(x=>x.id===did); if(d) pool=pool.concat(d.questions||[])});
+  if(p.types) pool=pool.filter(q=>p.types.includes(q.type));
   pool=shuffle(pool).slice(0,p.n);
   if(pool.length===0){alert("暂无题目。");return}
   mpaper=p; mqs=pool; mi=0; manswers=new Array(pool.length).fill(null); mtimeLeft=p.min*60;
@@ -658,6 +690,169 @@ function renderVideos(){
 }
 el("video-filter").addEventListener("change",renderVideos);
 
+/* ---------- study guide ---------- */
+const STUDY_CHECKLIST = [
+  "精读官方《Brain Facts》全书——所有 Brain Bee 题目都从这本书出，通读 2 遍以上。",
+  "用本网站「概念」页过 8 章全部概念（中英对照），建立知识框架。",
+  "每天用「闪卡」刷核心词汇（EN→CN / CN→EN）。",
+  "用「测验」做单章自测，答错的自动进「错题本」。",
+  "用「模考」刷 8 套分章节 + 综合卷。",
+  "考前用「地区赛模拟」掐 90 分钟做 80 题，目标 70+/80。",
+  "反复刷「错题本」直到清零。",
+  "重点盯：神经递质、脑区功能、神经系统疾病、脑成像技术、神经解剖方向术语。"
+];
+const STUDY_HIGHLIGHTS = [
+  {t:"脑结构 Brain Structure", pts:[
+    ["Forebrain / Midbrain / Hindbrain","前脑／中脑／后脑","脑的三大分区"],
+    ["Frontal / Parietal / Temporal / Occipital lobes","额叶／顶叶／颞叶／枕叶","运动·决策／感觉／听觉·记忆／视觉"],
+    ["Broca's area (BA44/45)","布罗卡区","语言表达"],
+    ["Wernicke's area","韦尼克区","语言理解"],
+    ["Thalamus / Hypothalamus","丘脑／下丘脑","感觉中继(除嗅觉)／内稳态"],
+    ["Hippocampus / Amygdala","海马体／杏仁核","记忆／情绪"],
+    ["Basal ganglia / Cerebellum / Brainstem","基底核／小脑／脑干","运动／协调／生命中枢"],
+    ["Gray vs White matter","灰质／白质","胞体聚集／有髓轴突"]
+  ]},
+  {t:"神经元 Neurons", pts:[
+    ["Soma / Dendrite / Axon / Axon hillock","胞体／树突／轴突／轴突丘","神经元结构，轴突丘触发动作电位"],
+    ["Myelin sheath / Nodes of Ranvier","髓鞘／郎飞结","绝缘／跳跃式传导"],
+    ["Astrocyte / Oligodendrocyte / Microglia","星形／少突／小胶质细胞","支持·血脑屏障／CNS髓鞘／免疫"],
+    ["Schwann cell / Satellite cell","施旺细胞／卫星细胞","PNS 髓鞘／PNS 支持"],
+    ["Unipolar / Bipolar / Multipolar / Anaxonic","单极／双极／多极／无极","按形态分类"],
+    ["Kinesin / Dynein","驱动蛋白／动力蛋白","顺向运输／逆向运输"]
+  ]},
+  {t:"神经信号 Neural Signaling", pts:[
+    ["Resting potential ≈ -70 mV","静息电位约-70mV","K⁺ 外流维持"],
+    ["Threshold ≈ -55 mV","阈电位约-55mV","全或无触发动作电位"],
+    ["Depolarization → Repolarization → Hyperpolarization","去极化→复极化→超极化","Na⁺内流→K⁺外流→K⁺过度外流"],
+    ["Absolute / Relative refractory period","绝对／相对不应期","Na⁺失活／K⁺仍开放"],
+    ["Electrical-chemical-electrical","电-化学-电","突触传递基本模式"],
+    ["Glutamate / GABA","谷氨酸／GABA","主要兴奋性／抑制性递质"],
+    ["Dopamine / Acetylcholine / Serotonin / Norepinephrine","多巴胺／乙酰胆碱／5-HT／去甲肾上腺素","奖赏·运动／肌肉·记忆／情绪／应激"],
+    ["Ionotropic vs Metabotropic receptor","离子型／代谢型受体","快·直接／慢·G蛋白偶联"],
+    ["Saltatory conduction","跳跃式传导","郎飞结处跳跃，更快"]
+  ]},
+  {t:"脑发育与老化 Brain Development & Aging", pts:[
+    ["Neural tube → CNS","神经管→中枢神经系统","胚胎发育起点"],
+    ["Neurogenesis / Synaptogenesis","神经发生／突触发生","神经元与突触的形成"],
+    ["Synaptic pruning","突触修剪","用进废退"],
+    ["Myelination","髓鞘化","前额叶最晚完成"],
+    ["Critical period","关键期","经验塑造脑的窗口期"],
+    ["Neuroplasticity","神经可塑性","学习与修复的基础"],
+    ["Aging & neurodegeneration","老化与神经退行","AD、PD 等"]
+  ]},
+  {t:"感觉与知觉1 Sensation & Perception 1", pts:[
+    ["Sensation vs Perception","感觉／知觉","接收原始数据／理解其意义"],
+    ["Bottom-up vs Top-down processing","自下而上／自上而下加工","特征→整体／经验驱动"],
+    ["Special / Somatic / Interoception","特殊感觉／躯体感觉／内感觉","三大类九种感觉"],
+    ["Retina → Optic nerve → Chiasm → Tract → LGN → Radiation → V1","视网膜→视神经→视交叉→视束→LGN→视辐射→V1","视觉通路（必背）"],
+    ["Rods / Cones","视杆／视锥细胞","暗视·无色／明视·色觉"],
+    ["Phototransduction","光转导","光→视紫红质→cGMP↓→超极化"],
+    ["Center-surround antagonism","中心-周边拮抗","边缘/对比度检测"],
+    ["M pathway / P pathway","大细胞／小细胞通路","运动·明暗(Where)／颜色·细节(What)"]
+  ]},
+  {t:"感觉与知觉2 Sensation & Perception 2", pts:[
+    ["Cochlea / Hair cells","耳蜗／毛细胞","听觉感受器"],
+    ["Semicircular canals / Otolith organs","半规管／耳石","旋转／线性加速度(前庭)"],
+    ["Olfactory epithelium → Olfactory bulb","嗅上皮→嗅球","嗅觉不经丘脑，直通边缘系统"],
+    ["Taste buds: sweet/sour/bitter/salty/umami","味蕾：酸甜苦咸鲜","五种基本味觉"],
+    ["Tactile / Thermoreception / Nociception / Proprioception","触压／温度／痛／本体感觉","四种躯体感觉"],
+    ["Somatosensory cortex (S1)","初级体感皮层","顶叶中央后回"]
+  ]},
+  {t:"运动系统 Motor System", pts:[
+    ["Primary motor cortex (M1) / Homunculus","初级运动皮层／运动小矮人","额叶中央前回，控制对侧运动"],
+    ["Corticospinal tract (pyramidal)","皮质脊髓束（锥体系）","精细随意运动"],
+    ["Basal ganglia: direct/indirect pathway","基底核：直接／间接通路","运动门控（Go/No-Go）"],
+    ["Substantia nigra → dopamine","黑质→多巴胺","帕金森病的核心"],
+    ["Cerebellum / Purkinje cells","小脑／浦肯野细胞","协调、平衡、运动学习"],
+    ["Motor unit / Muscle spindle / Golgi tendon organ","运动单位／肌梭／高尔基腱器","运动-感觉反馈"],
+    ["Neuromuscular junction (ACh)","神经肌肉接头（乙酰胆碱）","肌肉收缩"],
+    ["Stretch reflex (monosynaptic)","牵张反射（单突触）","膝跳反射"]
+  ]},
+  {t:"学习记忆语言睡眠 Learning·Memory·Language·Sleep", pts:[
+    ["Sensory / Short-term / Long-term memory","感觉／短时／长时记忆","记忆三阶段"],
+    ["Declarative vs Non-declarative memory","陈述性／非陈述性记忆","海马依赖／基底核·小脑依赖"],
+    ["Working memory (Baddeley model)","工作记忆（Baddeley模型）","中央执行+语音环路+视空画板+情景缓冲"],
+    ["Hippocampus → memory consolidation","海马体→记忆巩固","短时转长时"],
+    ["LTP / LTD","长时程增强／抑制","突触可塑性（记忆细胞机制）"],
+    ["Place cells / Grid cells","位置细胞／网格细胞","空间记忆·认知地图"],
+    ["Broca / Wernicke / Arcuate fasciculus","布罗卡／韦尼克／弓状束","语言表达／理解／连接"],
+    ["Sleep stages & brain waves","睡眠分期与脑电波","REM/非REM"],
+    ["SCN (circadian clock)","视交叉上核（生物钟）","昼夜节律"]
+  ]}
+];
+function renderStudy(){
+  const ol=el("study-checklist"); ol.innerHTML="";
+  STUDY_CHECKLIST.forEach(x=>{const li=document.createElement("li");li.style.marginBottom="6px";li.textContent=x;ol.appendChild(li)});
+  const box=el("study-highlights"); box.innerHTML="";
+  STUDY_HIGHLIGHTS.forEach(ch=>{
+    const div=document.createElement("div"); div.className="card";
+    let html=`<h3 style="margin:0 0 8px;color:var(--accent)">⭐ ${esc(ch.t)}</h3>`;
+    ch.pts.forEach(([en,cn,note])=>{
+      html+=`<div style="margin:6px 0;padding-left:8px;border-left:3px solid var(--accent2)">
+        <b style="color:var(--accent2)">${esc(en)}</b>
+        <span style="margin-left:6px">${esc(cn)}</span>
+        <span style="color:var(--muted);font-size:13px;margin-left:6px">— ${esc(note)}</span></div>`;
+    });
+    div.innerHTML=html; box.appendChild(div);
+  });
+}
+
+/* ---------- check-in ---------- */
+const PLAN_START = new Date(2026, 10, 29); // Nov 29, 2026
+const PLAN_TOTAL = 42;
+const CHAPTERS = ["脑结构","神经元","神经信号","脑发育与老化","感觉与知觉1","感觉与知觉2","运动系统","学习记忆语言睡眠"];
+function todayKey(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function dayNumber(){ const t=new Date(); t.setHours(0,0,0,0); const s=new Date(PLAN_START); s.setHours(0,0,0,0); return Math.floor((t-s)/86400000)+1; }
+function planStage(d){
+  if(d<1) return {stage:"计划开始前", chapter:"11/29 开始，先调整状态"};
+  if(d<=16){ const ci=Math.floor((d-1)/2); return {stage:"阶段一 · 学习概念", chapter:"今日章节："+(CHAPTERS[ci]||"")}; }
+  if(d<=28) return {stage:"阶段二 · 强化记忆", chapter:"轮换刷：神经信号 / 感觉与知觉 / 学习记忆"};
+  if(d<=41) return {stage:"阶段三 · 模考冲刺", chapter:"分章节模考 → 综合模考 → 地区赛模拟"};
+  return {stage:"考试日 1/9 🎉", chapter:"放轻松，你能行！"};
+}
+function todayTasks(d){
+  if(d<1) return [];
+  if(d<=28) return ["🃏 闪卡 25 分钟","📖 学习/复习章节 40 分钟","✅ 章节测验 20 分钟","📕 错题订正 15 分钟"];
+  return ["🃏 闪卡 15 分钟","📝 模考（分章节/综合/地区赛模拟）","📕 错题本清零","⭐ 划重点复习 20 分钟"];
+}
+function loadCheckin(){ try{return JSON.parse(localStorage.getItem("brainbee_checkin")||"{}")}catch(e){return{}} }
+function saveCheckin(c){ try{localStorage.setItem("brainbee_checkin",JSON.stringify(c))}catch(e){} }
+function renderCheckin(){
+  const d=dayNumber(), st=planStage(d), key=todayKey(), all=loadCheckin();
+  el("ci-date").textContent = `第 ${Math.max(0,d)}/${PLAN_TOTAL} 天 · ${key}`;
+  el("ci-stage").textContent = st.stage;
+  el("ci-chapter").textContent = st.chapter;
+  const tasks=todayTasks(d);
+  const box=el("ci-tasks"); box.innerHTML="";
+  if(tasks.length===0){ box.innerHTML='<div style="color:var(--muted)">计划从 11/29 开始，明天见！</div>'; }
+  const checked = all[key]||new Array(tasks.length).fill(false);
+  tasks.forEach((t,i)=>{
+    const lb=document.createElement("label");
+    lb.style.cssText="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);cursor:pointer";
+    lb.innerHTML=`<input type="checkbox" data-i="${i}" ${checked[i]?"checked":""} style="width:20px;height:20px;flex-shrink:0"><span style="${checked[i]?"text-decoration:line-through;color:var(--muted)":""}">${t}</span>`;
+    box.appendChild(lb);
+  });
+  box.querySelectorAll("input[data-i]").forEach(cb=>cb.addEventListener("change",()=>{
+    const a=loadCheckin(); const arr=a[key]||new Array(tasks.length).fill(false);
+    arr[parseInt(cb.dataset.i)]=cb.checked; a[key]=arr; saveCheckin(a); renderCheckin();
+  }));
+  // stats
+  const keys=Object.keys(all);
+  let daysDone=0; keys.forEach(k=>{ const arr=all[k]||[]; if(arr.length>0&&arr.every(x=>x)) daysDone++; });
+  el("ci-done").textContent = `已完整打卡 ${daysDone}/${PLAN_TOTAL} 天`;
+  el("ci-bar").style.width = Math.min(100, Math.round(daysDone/PLAN_TOTAL*100))+"%";
+  el("ci-bar").style.background = "var(--ok)";
+  // streak
+  let streak=0; const t=new Date();
+  if(!(all[key]&&all[key].length>0&&all[key].every(x=>x))){ t.setDate(t.getDate()-1); }
+  for(let i=0;i<90;i++){
+    const k=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");
+    const arr=all[k];
+    if(arr&&arr.length>0&&arr.every(x=>x)){ streak++; t.setDate(t.getDate()-1); } else break;
+  }
+  el("ci-streak").textContent = streak>0 ? `🔥 连续 ${streak} 天` : "今天开始打卡";
+}
+
 /* ---------- init ---------- */
 populateSelects();
 populateMock();
@@ -667,6 +862,8 @@ loadFc();
 renderVocab();
 renderWrong();
 renderVideos();
+renderStudy();
+renderCheckin();
 </script>
 </body>
 </html>
